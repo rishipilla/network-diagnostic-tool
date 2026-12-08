@@ -24,6 +24,16 @@ SAFE_HEADERS = [
 ]
 
 
+class TrackingRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def __init__(self):
+        super().__init__()
+        self.chain = []
+
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        self.chain.append({"status": code, "url": new_url})
+        return super().redirect_request(request, response, code, message, headers, new_url)
+
+
 # ============================================================
 # EXTRACT SAFE HEADERS
 # ============================================================
@@ -53,7 +63,7 @@ def extract_safe_headers(headers):
 # HTTP / HTTPS CHECK
 # ============================================================
 
-def check_http(domain, secure=False):
+def check_http(domain, secure=False, timeout=5):
     """
     Check an HTTP or HTTPS endpoint.
 
@@ -107,13 +117,9 @@ def check_http(domain, secure=False):
         # Send request
         # ----------------------------------------------------
 
-        response = urllib.request.urlopen(
-
-            request,
-
-            timeout=5
-
-        )
+        redirect_handler = TrackingRedirectHandler()
+        opener = urllib.request.build_opener(redirect_handler)
+        response = opener.open(request, timeout=timeout)
 
 
         # ----------------------------------------------------
@@ -153,7 +159,15 @@ def check_http(domain, secure=False):
                 response_time,
 
             "headers":
-                headers
+                headers,
+            "final_url": response.geturl(),
+            "redirected": response.geturl() != url,
+            "redirect_chain": redirect_handler.chain,
+            "content_type": response.headers.get("Content-Type"),
+            "cookies": [
+                ";".join(part.strip() for part in header.split(";")[1:])
+                for header in response.headers.get_all("Set-Cookie", [])
+            ]
 
         }
 
@@ -188,7 +202,11 @@ def check_http(domain, secure=False):
             "headers":
                 extract_safe_headers(
                     e.headers
-                )
+                ),
+            "final_url": e.geturl(),
+            "redirected": e.geturl() != url,
+            "redirect_chain": getattr(locals().get("redirect_handler"), "chain", []),
+            "content_type": e.headers.get("Content-Type") if e.headers else None
 
         }
 
@@ -211,6 +229,10 @@ def check_http(domain, secure=False):
                 None,
 
             "headers":
-                {}
+                {},
+            "final_url": None,
+            "redirected": False,
+            "redirect_chain": [],
+            "content_type": None
 
         }

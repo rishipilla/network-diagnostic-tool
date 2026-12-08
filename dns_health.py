@@ -2,14 +2,14 @@ import dns.resolver
 import dns.exception
 
 
-def query_record(domain, record_type):
+def query_record(domain, record_type, timeout=3):
 
     try:
 
         answers = dns.resolver.resolve(
             domain,
             record_type,
-            lifetime=5
+            lifetime=timeout
         )
 
         return [
@@ -31,7 +31,7 @@ def query_record(domain, record_type):
         return []
 
 
-def analyze_dns_health(domain):
+def analyze_dns_health(domain, timeout=3):
 
     findings = []
 
@@ -41,7 +41,7 @@ def analyze_dns_health(domain):
 
     a_records = query_record(
         domain,
-        "A"
+        "A", timeout
     )
 
     if a_records:
@@ -68,7 +68,7 @@ def analyze_dns_health(domain):
 
     aaaa_records = query_record(
         domain,
-        "AAAA"
+        "AAAA", timeout
     )
 
     if aaaa_records:
@@ -95,7 +95,7 @@ def analyze_dns_health(domain):
 
     mx_records = query_record(
         domain,
-        "MX"
+        "MX", timeout
     )
 
     if mx_records:
@@ -122,7 +122,7 @@ def analyze_dns_health(domain):
 
     ns_records = query_record(
         domain,
-        "NS"
+        "NS", timeout
     )
 
     if len(ns_records) >= 2:
@@ -158,7 +158,7 @@ def analyze_dns_health(domain):
 
     cname_records = query_record(
         domain,
-        "CNAME"
+        "CNAME", timeout
     )
 
     if cname_records:
@@ -185,7 +185,7 @@ def analyze_dns_health(domain):
 
     txt_records = query_record(
         domain,
-        "TXT"
+        "TXT", timeout
     )
 
     spf_records = [
@@ -218,7 +218,7 @@ def analyze_dns_health(domain):
 
     dmarc_records = query_record(
         f"_dmarc.{domain}",
-        "TXT"
+        "TXT", timeout
     )
 
     dmarc_policy = [
@@ -251,7 +251,7 @@ def analyze_dns_health(domain):
 
     soa_records = query_record(
         domain,
-        "SOA"
+        "SOA", timeout
     )
 
     if soa_records:
@@ -278,7 +278,7 @@ def analyze_dns_health(domain):
 
     dnskey_records = query_record(
         domain,
-        "DNSKEY"
+        "DNSKEY", timeout
     )
 
     if dnskey_records:

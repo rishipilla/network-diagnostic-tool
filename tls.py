@@ -22,7 +22,7 @@ def parse_certificate_name(name):
     return result
 
 
-def check_tls(domain):
+def check_tls(domain, timeout=5):
     """
     Check TLS connection and certificate information.
     """
@@ -35,7 +35,7 @@ def check_tls(domain):
 
         with socket.create_connection(
             (domain, 443),
-            timeout=5
+            timeout=timeout
         ) as sock:
 
             with context.wrap_socket(
@@ -73,6 +73,10 @@ def check_tls(domain):
 
                     "handshake_time":
                         handshake_time,
+                    "handshake_time_ms": handshake_time,
+
+                    "secure": True,
+                    "hostname_valid": True,
 
                     "certificate":
                         {}
@@ -195,7 +199,8 @@ def check_tls(domain):
                         else None,
 
                     "valid":
-                        certificate_valid
+                        certificate_valid,
+                    "hostname_valid": True
                 }
 
                 return result
@@ -212,9 +217,13 @@ def check_tls(domain):
 
             "handshake_time":
                 None,
+            "handshake_time_ms": None,
 
             "certificate":
                 {},
+
+            "secure": False,
+            "hostname_valid": False,
 
             "error":
                 str(e)

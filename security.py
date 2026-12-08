@@ -1,4 +1,4 @@
-def analyze_security(tls_result, https_result):
+def analyze_security(tls_result, https_result, dns_records=None):
     """
     Analyze basic HTTPS/TLS security configuration.
 
@@ -314,6 +314,43 @@ def analyze_security(tls_result, https_result):
     # --------------------------------------------------------
     # SUMMARY
     # --------------------------------------------------------
+
+    for name in ("Content-Security-Policy",):
+        key = name.lower()
+        present = key in normalized_headers
+        findings.append({
+            "check": name,
+            "value": normalized_headers.get(key, "NOT DETECTED"),
+            "status": "PASS" if present else "WARNING",
+            "message": "Policy header detected." if present else "No content security policy was detected.",
+        })
+
+    cookies = https_result.get("cookies", [])
+    if cookies:
+        for cookie in cookies:
+            secure = "secure" in cookie.lower()
+            httponly = "httponly" in cookie.lower()
+            findings.append({"check": "Cookie security", "value": cookie[:200],
+                             "status": "PASS" if secure and httponly else "WARNING",
+                             "message": "Secure and HttpOnly flags detected." if secure and httponly else "Visible cookie is missing Secure or HttpOnly."})
+    else:
+        findings.append({"check": "Cookie security", "value": "No Set-Cookie header observed",
+                         "status": "INFO", "message": "No cookies were visible in the response."})
+
+    records = dns_records or {}
+    txt = records.get("TXT", [])
+    for label, detected, explanation in (
+        ("SPF", any("v=spf1" in value.lower() for value in txt), "SPF policy"),
+        ("DMARC", any("v=dmarc1" in value.lower() for value in records.get("DMARC", [])), "DMARC policy"),
+        ("DNSSEC", bool(records.get("DNSKEY")), "DNSKEY record"),
+    ):
+        findings.append({"check": label, "value": "DETECTED" if detected else "NOT DETECTED",
+                         "status": "PASS" if detected else "INFO",
+                         "message": f"{explanation} detected." if detected else f"No {explanation} was detected."})
+
+    for finding in findings:
+        finding.setdefault("recommendation", "No action suggested." if finding["status"] == "PASS" else "Review this setting and enable it where appropriate.")
+        finding.setdefault("explanation", finding.get("message", ""))
 
     pass_count = sum(
         1
